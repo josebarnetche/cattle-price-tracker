@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "project": "Cattle Price Tracker",
+  "overview": "A simple web app that scrapes cattle price data from Mercado Agroganadero (Argentina) and displays it in a clean, easy-to-read format with historical tracking.",
+  "goals": [
+    "Scrape daily cattle market data from mercadoagroganadero.com.ar",
+    "Display current prices and head count in a clean UI",
+    "Show historical price trends",
+    "Auto-refresh data periodically"
+  ],
+  "nonGoals": [
+    "User authentication",
+    "Price predictions or analytics",
+    "Mobile app version"
+  ],
+  "successMetrics": [
+    "Successfully fetches and displays cattle data from the source",
+    "Page loads in under 3 seconds",
+    "Data updates without manual refresh"
+  ],
+  "openQuestions": [],
+  "stack": {
+    "framework": "Node.js with Express",
+    "hosting": "Local development",
+    "database": "SQLite for historical data",
+    "scraping": "Cheerio for HTML parsing"
+  },
+  "routes": [
+    { "path": "/", "name": "Dashboard", "purpose": "Display current cattle prices and summary" },
+    { "path": "/api/prices", "name": "API Prices", "purpose": "JSON endpoint for current prices" },
+    { "path": "/api/history", "name": "API History", "purpose": "JSON endpoint for historical data" }
+  ],
+  "uiNotes": [
+    "Simple, clean dashboard with large numbers for key metrics",
+    "Table showing daily data: date, head count, amount, INMAG index",
+    "Green/red indicators for price changes",
+    "Spanish language labels to match source data"
+  ],
+  "dataModel": [
+    {
+      "entity": "PriceRecord",
+      "fields": ["id", "fecha", "cabezas_ingresadas", "importe", "inmag_index", "created_at"]
+    }
+  ],
+  "importFormat": {
+    "description": "Scraped from HTML table at mercadoagroganadero.com.ar",
+    "example": {
+      "fecha": "2026-01-20",
+      "cabezas": 8032,
+      "importe": 0.00,
+      "inmag": 0.00
+    }
+  },
+  "rules": [
+    "Scrape data from https://www.mercadoagroganadero.com.ar/dll/hacienda2.dll/haciinfo000011",
+    "Handle 'Falta Cerrar' (pending) status gracefully",
+    "INMAG variations over $4100 should be highlighted in red",
+    "Store historical data for trend display"
+  ],
+  "qualityGates": ["node --version", "npm test"],
+  "stories": [
+    {
+      "id": "US-001",
+      "title": "Project setup and dependencies",
+      "status": "open",
+      "dependsOn": [],
+      "description": "As a developer, I want to set up the Node.js project with all required dependencies so that I can start building the cattle tracker.",
+      "acceptanceCriteria": [
+        "Initialize npm project with package.json",
+        "Install express, cheerio, axios, better-sqlite3, node-cron",
+        "Create basic folder structure: src/, public/, data/",
+        "Add npm scripts: start, dev, test",
+        "Example: running 'npm install' completes without errors",
+        "Negative case: missing package.json should fail gracefully"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Create scraper module",
+      "status": "open",
+      "dependsOn": ["US-001"],
+      "description": "As a developer, I want a scraper module that fetches and parses cattle data from the source website.",
+      "acceptanceCriteria": [
+        "Create src/scraper.js module",
+        "Fetch HTML from https://www.mercadoagroganadero.com.ar/dll/hacienda2.dll/haciinfo000011",
+        "Parse table data using Cheerio",
+        "Extract: fecha, cabezas_ingresadas, importe, inmag_index",
+        "Return structured JSON array",
+        "Example: scraper returns [{fecha: '2026-01-20', cabezas: 8032, ...}]",
+        "Negative case: network error returns empty array with error logged"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Set up SQLite database",
+      "status": "open",
+      "dependsOn": ["US-001"],
+      "description": "As a developer, I want a SQLite database to store historical price data.",
+      "acceptanceCriteria": [
+        "Create src/database.js module",
+        "Initialize SQLite database in data/prices.db",
+        "Create price_records table with columns: id, fecha, cabezas, importe, inmag, created_at",
+        "Add functions: insertRecord, getLatest, getHistory",
+        "Example: insertRecord({fecha: '2026-01-20', cabezas: 8032}) succeeds",
+        "Negative case: duplicate fecha entries are updated, not duplicated"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Create Express API server",
+      "status": "open",
+      "dependsOn": ["US-002", "US-003"],
+      "description": "As a developer, I want an Express server with API endpoints for price data.",
+      "acceptanceCriteria": [
+        "Create src/server.js with Express app",
+        "GET /api/prices returns latest scraped data",
+        "GET /api/history returns last 30 days of data",
+        "GET / serves static files from public/",
+        "Server runs on port 3000",
+        "Example: GET /api/prices returns JSON with current data",
+        "Negative case: /api/unknown returns 404"
+      ]
+    },
+    {
+      "id": "US-005",
+      "title": "Build frontend dashboard",
+      "status": "open",
+      "dependsOn": ["US-004"],
+      "description": "As a user, I want a clean dashboard showing current cattle prices and historical data.",
+      "acceptanceCriteria": [
+        "Create public/index.html with dashboard layout",
+        "Create public/style.css with clean styling",
+        "Create public/app.js to fetch and display data",
+        "Show large summary cards: total head count, latest INMAG index",
+        "Display data table with columns: Fecha, Cabezas, Importe, INMAG",
+        "Highlight INMAG changes > $4100 in red",
+        "Auto-refresh data every 5 minutes",
+        "Spanish labels: Fecha, Cabezas Ingresadas, Importe, Indice INMAG",
+        "Example: page loads and shows data table",
+        "Negative case: if API fails, show 'Error loading data' message"
+      ]
+    },
+    {
+      "id": "US-006",
+      "title": "Add scheduled data fetching",
+      "status": "open",
+      "dependsOn": ["US-004"],
+      "description": "As a system, I want to automatically fetch new data periodically to keep the database updated.",
+      "acceptanceCriteria": [
+        "Use node-cron to schedule scraping every hour",
+        "On each run, scrape data and save to database",
+        "Log scrape results to console",
+        "Example: cron job runs at :00 and logs 'Fetched 1 new records'",
+        "Negative case: failed scrape logs error but doesn't crash server"
+      ]
+    },
+    {
+      "id": "US-007",
+      "title": "Add basic tests",
+      "status": "open",
+      "dependsOn": ["US-002", "US-003"],
+      "description": "As a developer, I want basic tests to verify the scraper and database work correctly.",
+      "acceptanceCriteria": [
+        "Create tests/scraper.test.js with mock HTML test",
+        "Create tests/database.test.js with insert/retrieve test",
+        "npm test runs all tests and exits with 0 on success",
+        "Example: test suite passes with 'All tests passed'",
+        "Negative case: failing test exits with code 1"
+      ]
+    }
+  ]
+}
